@@ -1380,7 +1380,17 @@ impl Common {
 
         fn throttle(session_holder: &impl SessionHolder, is_xwayland: bool) -> Option<Duration> {
             if is_xwayland {
-                Some(Duration::ZERO)
+                // Interval for X11 windows that are not shown on this output (covered, or on
+                // another workspace). Shown windows get their callback on every refresh, whatever
+                // this value is. Unset or 0 keeps a callback on every refresh.
+                static HIDDEN_X11: LazyLock<Duration> = LazyLock::new(|| {
+                    std::env::var("COSMIC_XWAYLAND_HIDDEN_THROTTLE_MS")
+                        .ok()
+                        .and_then(|value| value.parse::<u64>().ok())
+                        .map(Duration::from_millis)
+                        .unwrap_or(Duration::ZERO)
+                });
+                Some(*HIDDEN_X11)
             } else if session_holder.sessions().is_empty()
                 && session_holder.cursor_sessions().is_empty()
             {
